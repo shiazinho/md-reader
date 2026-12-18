@@ -1,0 +1,23 @@
+{
+  "name": "md-reader-monorepo",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Local-first Markdown reader: link a directory from the CLI, read it in the browser.",
+  "type": "module",
+  "workspaces": [
+    "cli",
+    "server",
+    "client"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "build": "npm run build --workspace client",
+    "start": "node cli/bin/md-reader.js start",
+    "link-workspace": "node cli/bin/md-reader.js link",
+    "dev:server": "node --watch server/src/index.js",
+    "dev:client": "npm run dev --workspace client",
+    "test:api": "node --test server/test/*.test.js"
+  }
+}

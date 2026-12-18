@@ -1,0 +1,11 @@
+{
+  "name": "@md-reader/server",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Express API serving a linked local Markdown workspace.",
+  "main": "src/index.js",
+  "dependencies": {
+    "express": "^4.22.3"
+  }
+}

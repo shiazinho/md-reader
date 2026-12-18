@@ -1,0 +1,16 @@
+{
+  "name": "md-reader",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "CLI for md-reader: link a local Markdown folder and serve it in the browser.",
+  "bin": {
+    "md-reader": "bin/md-reader.js"
+  },
+  "files": [
+    "bin"
+  ],
+  "engines": {
+    "node": ">=18"
+  }
+}

@@ -1,0 +1,170 @@
+{
+  "schema_version": 1,
+  "project": "md-reader",
+  "run": {
+    "id": "2026-11-30T14:18:36.457Z",
+    "agent": "mistral-vibe",
+    "status": "completed",
+    "started_at": "2026-11-30T14:18:36.457Z",
+    "finished_at": "2026-11-30T14:18:36.457Z"
+  },
+  "columns": [
+    "backlog",
+    "in-progress",
+    "review",
+    "done"
+  ],
+  "tasks": [
+    {
+      "id": "t-setup",
+      "title": "Monorepo scaffold (cli/server/client workspaces)",
+      "status": "done",
+      "files_touched": [
+        "package.json",
+        ".gitignore",
+        "cli/package.json",
+        "server/package.json",
+        "client/package.json"
+      ],
+      "notes": [
+        "npm workspaces so cli and server share one config module"
+      ],
+      "updated_at": "2026-11-30T14:18:36.457Z"
+    },
+    {
+      "id": "t-server-api",
+      "title": "Express API: workspace, files tree, file content",
+      "status": "done",
+      "subtasks": [
+        {
+          "title": "GET /api/workspace",
+          "done": true
+        },
+        {
+          "title": "GET /api/files recursive md tree",
+          "done": true
+        },
+        {
+          "title": "GET /api/file raw content",
+          "done": true
+        },
+        {
+          "title": "Path traversal + symlink escape protection",
+          "done": true
+        },
+        {
+          "title": "Serve built client with SPA fallback",
+          "done": true
+        }
+      ],
+      "files_touched": [
+        "server/src/index.js",
+        "server/src/config.js",
+        "server/src/files.js"
+      ],
+      "notes": [
+        "403 on escapes, 409 NO_WORKSPACE, 413 for files > 4MB"
+      ],
+      "updated_at": "2026-11-30T14:18:36.457Z"
+    },
+    {
+      "id": "t-cli",
+      "title": "md-reader CLI: link, start, status, unlink",
+      "status": "done",
+      "files_touched": [
+        "cli/bin/md-reader.js"
+      ],
+      "notes": [
+        "link validates + stores realpath in ~/.md-reader/config.json",
+        "start spawns server, opens browser, forwards SIGINT"
+      ],
+      "updated_at": "2026-11-30T14:18:36.457Z"
+    },
+    {
+      "id": "t-frontend-shell",
+      "title": "Dark split-pane UI shell (sidebar, tabs, pane)",
+      "status": "done",
+      "files_touched": [
+        "client/src/App.jsx",
+        "client/src/components/Sidebar.jsx",
+        "client/src/components/TabBar.jsx",
+        "client/src/components/EmptyState.jsx",
+        "client/tailwind.config.js"
+      ],
+      "notes": [
+        "Ctrl/Cmd+B toggles explorer",
+        "?path= deep links keep the address bar in sync"
+      ],
+      "updated_at": "2026-11-30T14:18:36.457Z"
+    },
+    {
+      "id": "t-file-tree",
+      "title": "Sidebar file tree with collapsible folders + refresh",
+      "status": "done",
+      "files_touched": [
+        "client/src/components/FileTree.jsx"
+      ],
+      "notes": [
+        "auto-expands folders of the active file"
+      ],
+      "updated_at": "2026-11-30T14:18:36.457Z"
+    },
+    {
+      "id": "t-markdown",
+      "title": "GFM rendering with syntax highlighting and copy buttons",
+      "status": "done",
+      "files_touched": [
+        "client/src/components/MarkdownBody.jsx",
+        "client/src/components/CodeBlock.jsx",
+        "client/src/components/MarkdownPane.jsx"
+      ],
+      "notes": [
+        "local .md links intercepted to open in-app",
+        "preview truncates at 150k chars with opt-in full render"
+      ],
+      "updated_at": "2026-11-30T14:18:36.457Z"
+    },
+    {
+      "id": "t-verify",
+      "title": "Verification: API suite + SSR render checks",
+      "status": "done",
+      "subtasks": [
+        {
+          "title": "13 node:test API assertions incl. traversal",
+          "done": true
+        },
+        {
+          "title": "15 markdown render checks",
+          "done": true
+        },
+        {
+          "title": "17 app shell render checks",
+          "done": true
+        },
+        {
+          "title": "vite production build",
+          "done": true
+        }
+      ],
+      "files_touched": [
+        "server/test/api.test.js"
+      ],
+      "updated_at": "2026-11-30T14:18:36.457Z"
+    },
+    {
+      "id": "t-visual-qa",
+      "title": "Visual QA in a real browser (screenshot diff vs reference)",
+      "status": "backlog",
+      "notes": [
+        "headless Chrome and localhost probes were blocked by the sandbox policy"
+      ],
+      "updated_at": "2026-11-30T14:18:36.457Z"
+    },
+    {
+      "id": "t-followups",
+      "title": "Follow-ups: sidebar search, TOC, fuzzy quick-open",
+      "status": "backlog",
+      "updated_at": "2026-11-30T14:18:36.457Z"
+    }
+  ]
+}
