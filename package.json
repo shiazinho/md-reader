@@ -18,6 +18,8 @@
     "link-workspace": "node cli/bin/md-reader.js link",
     "dev:server": "node --watch server/src/index.js",
     "dev:client": "npm run dev --workspace client",
-    "test:api": "node --test server/test/*.test.js"
+    "test": "npm run test:api && npm run test:client",
+    "test:api": "node --test server/test/*.test.js",
+    "test:client": "node --test client/test/*.test.js"
   }
 }

@@ -23,6 +23,8 @@ md-reader/
     └── src/
         ├── App.jsx                    # shell: sidebar ↔ tabs ↔ pane
         ├── api.js                     # API client + local link resolution
+        ├── headings.js                # GitHub-style heading anchors
+        ├── tree.js                    # sidebar filter
         └── components/
             ├── Sidebar.jsx / FileTree.jsx
             ├── TabBar.jsx
@@ -109,6 +111,11 @@ Behaviour worth knowing:
   `app.border #2a2a31`, `app.muted #8b8b96`, `app.accent #3b82f6`).
 - **Explorer:** collapsible folders, per-depth indentation, hover/active states,
   file count and workspace name pinned at the bottom with a refresh button.
+- **Filter:** type in the explorer to narrow the files by name or folder (case and
+  accents are ignored). `Enter` opens the first match, `Esc` clears.
+- **Always current:** the open file is re-read when the window regains focus;
+  the refresh button re-reads every open tab and rescans the folder.
+- **Heading anchors:** same ids as GitHub, with accents kept and repeats numbered.
 - **Tabs:** click to switch, `×` or middle-click to close, active tab takes the
   accent top border; the folder path of the open file is expanded automatically.
 - **Renderer:** `react-markdown` + `remark-gfm` (tables, task lists,
@@ -119,7 +126,7 @@ Behaviour worth knowing:
   URLs get `target="_blank"`, local non-Markdown assets open through `/api/asset`.
 - **Large files:** over 150k characters the preview renders the first 150k with a
   banner and an explicit "Render full file" button, so the tab never freezes.
-- **Deep links:** `?path=docs/notes.md` opens that file directly and the address
+- **Deep links:** `?path=docs/notes.md#setup` opens that file (and section) directly and the address
   bar follows along, which makes setup pages and docs shareable.
 - **Shortcuts:** `Ctrl/Cmd+B` toggles the explorer, `Preview/Raw` toggles the
   source view.
@@ -130,7 +137,7 @@ Behaviour worth knowing:
 npm run dev:server     # API on :4400 (node --watch)
 npm run dev:client     # Vite on :5173, proxies /api to :4400
 npm run build          # production bundle into client/dist
-npm run test:api       # node:test API suite (13 tests)
+npm test               # API and client suites (node:test)
 ```
 
 `PORT`/`HOST` control the server; `MD_READER_API_PORT` points the Vite proxy
@@ -141,4 +148,6 @@ somewhere else.
 The server binds to `127.0.0.1` by default and never executes workspace content:
 Markdown is rendered client-side, raw HTML from files is not enabled, and every
 file access is confined to the linked folder. `--host 0.0.0.0` exposes it on your
-network — only do that on a trusted one.
+network — only do that on a trusted one. While bound to a loopback address, requests
+with any other `Host` header get `403`, which stops DNS-rebinding websites. Images
+are served with a sandboxing `Content-Security-Policy`, so an SVG cannot run scripts.

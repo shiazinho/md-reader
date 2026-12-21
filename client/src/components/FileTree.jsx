@@ -1,7 +1,7 @@
 import { ChevronDown, ChevronRight, FolderClosed, FolderOpen, FileText } from 'lucide-react';
 
 /** Recursive file explorer rows. Indentation is 12px per depth level. */
-export default function FileTree({ nodes, depth = 0, expanded, onToggleFolder, onOpenFile, activePath }) {
+export default function FileTree({ nodes, depth = 0, expanded, expandAll = false, onToggleFolder, onOpenFile, activePath }) {
   return (
     <ul className="select-none" role={depth === 0 ? 'tree' : 'group'}>
       {nodes.map((node) => (
@@ -10,6 +10,7 @@ export default function FileTree({ nodes, depth = 0, expanded, onToggleFolder, o
           node={node}
           depth={depth}
           expanded={expanded}
+          expandAll={expandAll}
           onToggleFolder={onToggleFolder}
           onOpenFile={onOpenFile}
           activePath={activePath}
@@ -19,9 +20,9 @@ export default function FileTree({ nodes, depth = 0, expanded, onToggleFolder, o
   );
 }
 
-function TreeRow({ node, depth, expanded, onToggleFolder, onOpenFile, activePath }) {
+function TreeRow({ node, depth, expanded, expandAll, onToggleFolder, onOpenFile, activePath }) {
   const isFolder = node.type === 'directory';
-  const isOpen = expanded.has(node.path);
+  const isOpen = expandAll || expanded.has(node.path);
   const isActive = !isFolder && node.path === activePath;
   const paddingLeft = 8 + depth * 12;
 
@@ -67,6 +68,7 @@ function TreeRow({ node, depth, expanded, onToggleFolder, onOpenFile, activePath
           nodes={node.children}
           depth={depth + 1}
           expanded={expanded}
+          expandAll={expandAll}
           onToggleFolder={onToggleFolder}
           onOpenFile={onOpenFile}
           activePath={activePath}

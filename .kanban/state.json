@@ -164,7 +164,39 @@
       "id": "t-followups",
       "title": "Follow-ups: sidebar search, TOC, fuzzy quick-open",
       "status": "backlog",
-      "updated_at": "2026-11-30T14:18:36.457Z"
+      "updated_at": "2026-12-21T17:22:34.981Z",
+      "subtasks": [
+        {
+          "title": "sidebar search",
+          "done": true
+        },
+        {
+          "title": "TOC",
+          "done": false
+        },
+        {
+          "title": "fuzzy quick-open",
+          "done": false
+        }
+      ]
+    },
+    {
+      "id": "t-robustness",
+      "title": "Robustness: asset errors, deep links, stale content, Windows tests",
+      "status": "review",
+      "files_touched": [
+        "server/src/index.js",
+        "server/test/api.test.js",
+        "client/src/App.jsx",
+        "client/src/headings.js",
+        "client/src/tree.js",
+        "client/test/client.test.js"
+      ],
+      "notes": [
+        "a missing image no longer stops the server",
+        "open file is re-read on window focus and refresh"
+      ],
+      "updated_at": "2026-12-21T17:22:34.981Z"
     }
   ]
 }

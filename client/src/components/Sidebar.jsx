@@ -1,6 +1,8 @@
-import { AlertCircle, FolderGit2, Loader2, PanelLeftClose, RefreshCw } from 'lucide-react';
+import { useMemo, useState } from 'react';
+import { AlertCircle, FolderGit2, Loader2, PanelLeftClose, RefreshCw, Search, X } from 'lucide-react';
 
 import FileTree from './FileTree.jsx';
+import { countFiles, filterTree, findFirstFile } from '../tree.js';
 
 export default function Sidebar({
   workspace,
@@ -13,7 +15,18 @@ export default function Sidebar({
   onRefresh,
   onCollapse,
 }) {
-  const fileCount = countFiles(tree);
+  const [query, setQuery] = useState('');
+  const fileCount = useMemo(() => countFiles(tree), [tree]);
+  const visibleTree = useMemo(() => filterTree(tree, query), [tree, query]);
+  const filtering = query.trim() !== '';
+
+  const onSearchKeyDown = (event) => {
+    if (event.key === 'Escape') setQuery('');
+    if (event.key === 'Enter' && filtering) {
+      const first = findFirstFile(visibleTree);
+      if (first) onOpenFile(first);
+    }
+  };
 
   return (
     <aside className="flex w-[288px] shrink-0 flex-col border-r border-app-border bg-app-surface">
@@ -41,6 +54,32 @@ export default function Sidebar({
         </div>
       </header>
 
+      {tree.length > 0 && (
+        <div className="relative shrink-0 px-2 pt-2">
+          <Search size={12} className="pointer-events-none absolute left-4 top-[17px] text-app-muted" />
+          <input
+            type="text"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            onKeyDown={onSearchKeyDown}
+            placeholder="Filter files"
+            aria-label="Filter files"
+            spellCheck={false}
+            className="w-full rounded border border-app-border bg-app-bg py-1 pl-7 pr-7 text-[12px] text-app-text placeholder:text-app-muted focus:border-app-accent/60 focus:outline-none"
+          />
+          {query && (
+            <button
+              type="button"
+              onClick={() => setQuery('')}
+              aria-label="Clear filter"
+              className="absolute right-3 top-[14px] rounded p-0.5 text-app-muted transition hover:text-white"
+            >
+              <X size={12} />
+            </button>
+          )}
+        </div>
+      )}
+
       <div className="min-h-0 flex-1 overflow-auto px-1.5 py-2">
         {treeState.loading && tree.length === 0 ? (
           <div className="flex items-center gap-2 px-2 py-1 text-[13px] text-app-muted">
@@ -55,10 +94,13 @@ export default function Sidebar({
           <p className="px-2 py-1 text-[12px] leading-5 text-app-muted">
             No Markdown files found in this folder.
           </p>
+        ) : visibleTree.length === 0 ? (
+          <p className="px-2 py-1 text-[12px] leading-5 text-app-muted">No files match “{query.trim()}”.</p>
         ) : (
           <FileTree
-            nodes={tree}
+            nodes={visibleTree}
             expanded={expanded}
+            expandAll={filtering}
             onToggleFolder={onToggleFolder}
             onOpenFile={onOpenFile}
             activePath={activePath}
@@ -91,13 +133,4 @@ export default function Sidebar({
       </footer>
     </aside>
   );
-}
-
-function countFiles(nodes) {
-  let total = 0;
-  for (const node of nodes) {
-    if (node.type === 'file') total += 1;
-    else total += countFiles(node.children ?? []);
-  }
-  return total;
 }

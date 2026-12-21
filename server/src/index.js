@@ -29,9 +29,33 @@ function noWorkspace(res) {
   });
 }
 
-export function createApp() {
+const LOOPBACK_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]']);
+
+function isLoopbackAddress(host) {
+  return LOOPBACK_HOSTS.has(host) || host === '::1';
+}
+
+/**
+ * Rejects requests whose Host header is not a loopback name. Without this a
+ * website could point its own domain at 127.0.0.1 (DNS rebinding) and read the
+ * linked folder through the visitor's browser.
+ */
+function loopbackHostOnly(req, res, next) {
+  const hostname = String(req.headers.host ?? '')
+    .toLowerCase()
+    .replace(/:\d+$/, '');
+  if (LOOPBACK_HOSTS.has(hostname)) return next();
+  res.status(403).json({ error: 'Host not allowed.', code: 'HOST_NOT_ALLOWED' });
+}
+
+/**
+ * @param {{ localOnly?: boolean }} [options] `localOnly` is turned off when the
+ *   user explicitly exposes the server with `--host`.
+ */
+export function createApp({ localOnly = true } = {}) {
   const app = express();
   app.disable('x-powered-by');
+  if (localOnly) app.use(loopbackHostOnly);
 
   app.get('/api/health', (_req, res) => res.json({ ok: true }));
 
@@ -107,9 +131,24 @@ export function createApp() {
       const abs = resolveInsideWorkspace(workspace.path, req.query.path);
       const type = IMAGE_TYPES[path.extname(abs).toLowerCase()];
       if (!type) return res.status(415).json({ error: 'Unsupported asset type.' });
-      res.type(type);
-      res.setHeader('Cache-Control', 'public, max-age=300');
-      fs.createReadStream(abs).pipe(res);
+      if (!fs.statSync(abs).isFile()) {
+        return res.status(400).json({ error: 'Path is not a file.' });
+      }
+
+      // An unhandled stream error would take the whole server down.
+      const stream = fs.createReadStream(abs);
+      stream.on('error', (error) => (res.headersSent ? res.destroy() : next(error)));
+      stream.on('open', () => {
+        res.type(type);
+        res.setHeader('Cache-Control', 'public, max-age=300');
+        res.setHeader('X-Content-Type-Options', 'nosniff');
+        // An SVG opened in its own tab must not run scripts with API access.
+        res.setHeader(
+          'Content-Security-Policy',
+          "default-src 'none'; img-src data:; style-src 'unsafe-inline'; sandbox",
+        );
+        stream.pipe(res);
+      });
     } catch (error) {
       next(error);
     }
@@ -150,7 +189,7 @@ export function createApp() {
 }
 
 export function startServer({ port = DEFAULT_PORT, host = '127.0.0.1' } = {}) {
-  const app = createApp();
+  const app = createApp({ localOnly: isLoopbackAddress(host) });
   const server = app.listen(port, host, () => {
     const workspace = getWorkspace();
     const url = `http://${host === '0.0.0.0' ? 'localhost' : host}:${port}`;
