@@ -3,31 +3,14 @@ import remarkGfm from 'remark-gfm';
 
 import CodeBlock from './CodeBlock.jsx';
 import { assetUrl, isExternalLink, resolveLocalLink } from '../api.js';
+import { rehypeHeadingIds } from '../headings.js';
 
 const HEADING_BASE = 'scroll-mt-24 font-semibold text-white';
 
-function textOf(node) {
-  if (node == null || node === false) return '';
-  if (typeof node === 'string' || typeof node === 'number') return String(node);
-  if (Array.isArray(node)) return node.map(textOf).join('');
-  if (node?.props?.children) return textOf(node.props.children);
-  return '';
-}
-
-function slugify(value) {
-  return value
-    .toLowerCase()
-    .trim()
-    .replace(/[`*_~[\]()#!]/g, '')
-    .replace(/[^\w\s-]/g, '')
-    .replace(/\s+/g, '-')
-    .replace(/-+/g, '-');
-}
-
 const heading = (Tag, className) =>
-  function Heading({ children }) {
+  function Heading({ children, id }) {
     return (
-      <Tag id={slugify(textOf(children))} className={className}>
+      <Tag id={id} className={className}>
         {children}
       </Tag>
     );
@@ -37,6 +20,7 @@ export default function MarkdownBody({ content, filePath, onOpenFile }) {
   return (
     <ReactMarkdown
       remarkPlugins={[remarkGfm]}
+      rehypePlugins={[rehypeHeadingIds]}
       components={{
         h1: heading('h1', `${HEADING_BASE} mt-0 mb-4 border-b border-app-border pb-3 text-[26px] leading-9`),
         h2: heading('h2', `${HEADING_BASE} mt-9 mb-3 border-b border-app-border pb-2 text-[21px] leading-8`),
@@ -49,8 +33,9 @@ export default function MarkdownBody({ content, filePath, onOpenFile }) {
           <p className="my-3.5 text-[14.5px] leading-7 text-app-text/90">{children}</p>
         ),
 
-        a: ({ href, children, title }) => (
-          <MarkdownLink href={href} title={title} filePath={filePath} onOpenFile={onOpenFile}>
+        // Footnotes rely on the ids of their links and list items.
+        a: ({ href, children, title, id }) => (
+          <MarkdownLink id={id} href={href} title={title} filePath={filePath} onOpenFile={onOpenFile}>
             {children}
           </MarkdownLink>
         ),
@@ -71,8 +56,10 @@ export default function MarkdownBody({ content, filePath, onOpenFile }) {
             {children}
           </ol>
         ),
-        li: ({ children, className }) => (
-          <li className={className?.includes('task-list-item') ? 'list-none' : undefined}>{children}</li>
+        li: ({ children, className, id }) => (
+          <li id={id} className={className?.includes('task-list-item') ? 'list-none' : undefined}>
+            {children}
+          </li>
         ),
         input: ({ type, checked }) =>
           type === 'checkbox' ? (
@@ -159,7 +146,7 @@ export default function MarkdownBody({ content, filePath, onOpenFile }) {
   );
 }
 
-function MarkdownLink({ href, title, children, filePath, onOpenFile }) {
+function MarkdownLink({ id, href, title, children, filePath, onOpenFile }) {
   const linkClass =
     'cursor-pointer text-app-accent underline-offset-2 hover:text-blue-400 hover:underline break-words';
 
@@ -175,7 +162,7 @@ function MarkdownLink({ href, title, children, filePath, onOpenFile }) {
 
   if (href.startsWith('#')) {
     return (
-      <a href={href} title={title} className={linkClass}>
+      <a id={id} href={href} title={title} className={linkClass}>
         {children}
       </a>
     );

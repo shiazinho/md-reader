@@ -1,13 +1,24 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AlertTriangle, PanelLeftClose, PanelLeftOpen, Loader2 } from 'lucide-react';
 
-import { fetchFile, fetchFiles, fetchWorkspace } from './api.js';
+import { fetchFile, fetchFiles, fetchWorkspace, safeDecode } from './api.js';
+import { findFirstFile } from './tree.js';
 import Sidebar from './components/Sidebar.jsx';
 import TabBar from './components/TabBar.jsx';
 import MarkdownPane from './components/MarkdownPane.jsx';
 import EmptyState from './components/EmptyState.jsx';
 
 const EMPTY_WORKSPACE = { linked: false, path: null, name: null };
+
+const toTab = (file) => ({
+  name: file.name,
+  content: file.content,
+  absolutePath: file.absolutePath,
+  size: file.size,
+  modifiedAt: file.modifiedAt,
+  loading: false,
+  error: null,
+});
 
 export default function App() {
   const [workspace, setWorkspace] = useState(null);
@@ -18,6 +29,7 @@ export default function App() {
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [view, setView] = useState('preview');
   const [expanded, setExpanded] = useState(() => new Set());
+  const [scrollTarget, setScrollTarget] = useState(null);
   const pending = useRef(new Map());
 
   const loadTree = useCallback(async () => {
@@ -58,12 +70,10 @@ export default function App() {
   const openFile = useCallback(async (filePath, { hash } = {}) => {
     setActivePath(filePath);
     setView('preview');
+    setScrollTarget(hash ? { path: filePath, hash } : null);
 
     const existing = tabs.find((tab) => tab.path === filePath);
-    if (existing && existing.content !== undefined && !existing.error) {
-      if (hash) scrollToHash(hash);
-      return;
-    }
+    if (existing && existing.content !== undefined && !existing.error) return;
 
     setTabs((current) => {
       if (current.some((tab) => tab.path === filePath)) {
@@ -85,20 +95,10 @@ export default function App() {
       setTabs((current) =>
         current.map((tab) =>
           tab.path === filePath
-            ? {
-                ...tab,
-                name: file.name,
-                content: file.content,
-                absolutePath: file.absolutePath,
-                size: file.size,
-                modifiedAt: file.modifiedAt,
-                loading: false,
-                error: null,
-              }
+            ? { ...tab, ...toTab(file) }
             : tab,
         ),
       );
-      if (hash) scrollToHash(hash);
     } catch (error) {
       setTabs((current) =>
         current.map((tab) =>
@@ -109,6 +109,40 @@ export default function App() {
       pending.current.delete(filePath);
     }
   }, [tabs]);
+
+  const tabsRef = useRef(tabs);
+  tabsRef.current = tabs;
+
+  /** Re-reads open files from disk in place, so scroll position and tabs are kept. */
+  const reloadTabs = useCallback(async (paths) => {
+    await Promise.all(
+      paths.map(async (filePath) => {
+        let update;
+        try {
+          update = toTab(await fetchFile(filePath));
+        } catch (error) {
+          // Keep what is on screen if only the server is away; report real API errors.
+          if (!error.status) return;
+          update = { loading: false, error: error.message };
+        }
+        setTabs((current) =>
+          current.map((tab) => (tab.path === filePath && !tab.loading ? { ...tab, ...update } : tab)),
+        );
+      }),
+    );
+  }, []);
+
+  const refreshAll = useCallback(async () => {
+    await Promise.all([refreshWorkspace(), reloadTabs(tabsRef.current.map((tab) => tab.path))]);
+  }, [refreshWorkspace, reloadTabs]);
+
+  // Coming back from the editor: show what was just saved.
+  useEffect(() => {
+    if (!activePath) return undefined;
+    const onFocus = () => reloadTabs([activePath]);
+    window.addEventListener('focus', onFocus);
+    return () => window.removeEventListener('focus', onFocus);
+  }, [activePath, reloadTabs]);
 
   const closeTab = useCallback(
     (filePath) => {
@@ -136,14 +170,18 @@ export default function App() {
     });
   }, [activePath]);
 
-  // Deep links: /?path=docs/notes.md opens that file on load.
+  // Deep links: /?path=docs/notes.md#setup opens that file on load. Read during the
+  // first render, because the address-bar effect below clears `path` on mount.
+  const [deepLink] = useState(() => ({
+    path: new URLSearchParams(window.location.search).get('path'),
+    hash: window.location.hash,
+  }));
   const deepLinkHandled = useRef(false);
   useEffect(() => {
     if (!workspace?.linked || deepLinkHandled.current) return;
     deepLinkHandled.current = true;
-    const target = new URLSearchParams(window.location.search).get('path');
-    if (target) openFile(target);
-  }, [workspace, openFile]);
+    if (deepLink.path) openFile(deepLink.path, { hash: deepLink.hash });
+  }, [workspace, openFile, deepLink]);
 
   // Keep the address bar in sync with what is open so links stay shareable.
   useEffect(() => {
@@ -180,6 +218,14 @@ export default function App() {
     [tabs, activePath],
   );
 
+  // Runs once the target file is on screen; scrolling right after the fetch would
+  // happen before React rendered the headings.
+  useEffect(() => {
+    if (!scrollTarget || activeTab?.path !== scrollTarget.path || activeTab.content === undefined) return;
+    scrollToHash(scrollTarget.hash);
+    setScrollTarget(null);
+  }, [scrollTarget, activeTab]);
+
   const linked = Boolean(workspace?.linked);
 
   return (
@@ -193,7 +239,7 @@ export default function App() {
           expanded={expanded}
           onToggleFolder={toggleFolder}
           onOpenFile={openFile}
-          onRefresh={refreshWorkspace}
+          onRefresh={refreshAll}
           onCollapse={() => setSidebarOpen(false)}
         />
       )}
@@ -229,7 +275,7 @@ export default function App() {
             view={view}
             onViewChange={setView}
             onOpenFile={openFile}
-            onRefresh={refreshWorkspace}
+            onRefresh={refreshAll}
           />
         ) : (
           <Welcome tree={tree} treeState={treeState} onOpenFile={openFile} />
@@ -277,21 +323,11 @@ function Welcome({ tree, treeState, onOpenFile }) {
   );
 }
 
-function findFirstFile(nodes) {
-  for (const node of nodes) {
-    if (node.type === 'file') return node.path;
-    const nested = findFirstFile(node.children ?? []);
-    if (nested) return nested;
-  }
-  return null;
-}
-
 function scrollToHash(hash) {
-  const id = decodeURIComponent(hash.replace(/^#/, ''));
+  const id = safeDecode(hash.replace(/^#/, ''));
   if (!id) return;
-  requestAnimationFrame(() => {
-    const target =
-      document.getElementById(id) ?? document.querySelector(`[name="${CSS.escape(id)}"]`);
-    target?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  });
+  const target =
+    document.getElementById(id) ?? document.querySelector(`[name="${CSS.escape(id)}"]`);
+  // No smooth scrolling: it is dropped when the page loads in a background tab.
+  target?.scrollIntoView({ block: 'start' });
 }

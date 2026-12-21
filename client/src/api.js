@@ -23,6 +23,15 @@ export function absolutePath(root, relativePath) {
 
 const EXTERNAL = /^(?:[a-z][a-z0-9+.-]*:|\/\/)/i;
 
+/** `decodeURIComponent` throws on a stray "%" (e.g. `100%.md`); keep the text as is. */
+export function safeDecode(value) {
+  try {
+    return decodeURIComponent(value);
+  } catch {
+    return value;
+  }
+}
+
 /**
  * Resolves a Markdown link against the file that contains it.
  * Returns a workspace-relative path, or null when it leaves the workspace.
@@ -32,7 +41,8 @@ export function resolveLocalLink(currentPath, href) {
   if (EXTERNAL.test(href)) return null;
 
   const [rawPath, rawHash = ''] = href.split('#');
-  const decoded = decodeURIComponent(rawPath);
+  // Drop queries such as `logo.png?raw=true`; a literal "?" in a name is "%3F".
+  const decoded = safeDecode(rawPath.replace(/\?.*$/, ''));
   const baseSegments = currentPath.split('/').slice(0, -1);
   const segments = decoded.startsWith('/') ? [] : [...baseSegments];
 

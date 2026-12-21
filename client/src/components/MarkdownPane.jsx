@@ -27,7 +27,7 @@ export default function MarkdownPane({ tab, workspace, view, onViewChange, onOpe
 
   const segments = useMemo(() => {
     const parts = fullPath.replace(/\\/g, '/').split('/').filter(Boolean);
-    return parts.map((label, index) => ({ label: index === 0 ? `/${label}` : label }));
+    return parts.map((label, index) => ({ label: index === 0 && fullPath.startsWith('/') ? `/${label}` : label }));
   }, [fullPath]);
 
   const content = tab.content ?? '';
@@ -88,7 +88,7 @@ export default function MarkdownPane({ tab, workspace, view, onViewChange, onOpe
           <button
             type="button"
             onClick={onRefresh}
-            title="Rescan workspace"
+            title="Reload file and rescan workspace"
             className="rounded p-1 text-app-muted transition hover:bg-app-hover hover:text-white"
           >
             <RotateCw size={13} />
