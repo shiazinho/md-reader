@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -40,7 +41,10 @@ before(async () => {
   write(path.join(WORKSPACE, 'node_modules', 'pkg', 'readme.md'), '# Skip me\n');
   write(path.join(WORKSPACE, 'empty', '.keep'), '');
   write(path.join(OUTSIDE, 'secret.md'), 'SECRET\n');
-  fs.symlinkSync(OUTSIDE, path.join(WORKSPACE, 'escape'));
+  write(path.join(WORKSPACE, 'img', 'logo.svg'), '<svg xmlns="http://www.w3.org/2000/svg"/>');
+  fs.mkdirSync(path.join(WORKSPACE, 'img', 'folder.png'));
+  // Junctions need no admin rights on Windows; other systems ignore the type.
+  fs.symlinkSync(OUTSIDE, path.join(WORKSPACE, 'escape'), 'junction');
 
   linkWorkspace(WORKSPACE);
   server = createApp().listen(0, '127.0.0.1');
@@ -132,7 +136,59 @@ describe('GET /api/file', () => {
   });
 });
 
-describe('no workspace linked', () => {  it('returns the empty state payload and 409 for data endpoints', async () => {
+describe('GET /api/asset', () => {
+  it('serves images that cannot run scripts', async () => {
+    const response = await fetch(`${base}/api/asset?path=img/logo.svg`);
+    assert.equal(response.status, 200);
+    assert.match(response.headers.get('content-type'), /^image\/svg\+xml/);
+    assert.match(response.headers.get('content-security-policy'), /sandbox/);
+    assert.match(await response.text(), /<svg/);
+  });
+
+  it('answers 404 for a missing image and keeps running', async () => {
+    assert.equal((await get('/api/asset?path=img/ghost.png')).status, 404);
+    assert.equal((await get('/api/health')).status, 200);
+  });
+
+  it('rejects folders and unsupported types', async () => {
+    assert.equal((await get('/api/asset?path=img/folder.png')).status, 400);
+    assert.equal((await get('/api/asset?path=docs/ignore.txt')).status, 415);
+  });
+});
+
+describe('Host header', () => {
+  // fetch() does not allow overriding Host.
+  const statusFor = (port, host) =>
+    new Promise((resolve, reject) => {
+      http
+        .get({ host: '127.0.0.1', port, path: '/api/workspace', headers: { host } }, (response) => {
+          response.resume();
+          resolve(response.statusCode);
+        })
+        .on('error', reject);
+    });
+
+  it('only accepts loopback names by default', async () => {
+    const { port } = server.address();
+    assert.equal(await statusFor(port, `localhost:${port}`), 200);
+    assert.equal(await statusFor(port, `[::1]:${port}`), 200);
+    assert.equal(await statusFor(port, `evil.example:${port}`), 403);
+    assert.equal(await statusFor(port, 'localhost.evil.example'), 403);
+  });
+
+  it('accepts any name when exposed on purpose', async () => {
+    const open = createApp({ localOnly: false }).listen(0, '127.0.0.1');
+    await new Promise((resolve) => open.once('listening', resolve));
+    try {
+      assert.equal(await statusFor(open.address().port, 'my-pc.lan'), 200);
+    } finally {
+      open.close();
+    }
+  });
+});
+
+describe('no workspace linked', () => {
+  it('returns the empty state payload and 409 for data endpoints', async () => {
     unlinkWorkspace();
 
     const workspace = await get('/api/workspace');
